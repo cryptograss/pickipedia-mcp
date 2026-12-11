@@ -267,6 +267,34 @@ export function isExemptPage(title: string): boolean {
 }
 
 /**
+ * Namespaces where a list item that is only a link is a claim, not navigation.
+ *
+ * On a show page a bare name in the lineup says that person played that night,
+ * and the connectome counts it as a played-together pair for everyone else on
+ * the list. Left bare, an emergent's lineup line went straight into the graph,
+ * while the same line with an instrument after it waited for a person (the
+ * Ryman's billing made 91 pairs that way). Justin, #ramp, 11 Dec 2026: "a bare
+ * name needs verification too … it's bizarre for them not to have consistent
+ * behavior".
+ */
+const BARE_LINK_CLAIM_NAMESPACES = ['Show'];
+
+/**
+ * Whether a bare-link list item on this page is a claim to be marked.
+ *
+ * @param {string} title Full page title, namespace prefix included.
+ * @return {boolean} True if "* [[Name]]" is marked like any other line here.
+ */
+export function bareLinksAreClaims(title: string): boolean {
+	const colonIndex = title.indexOf(':');
+	if (colonIndex === -1) {
+		return false;
+	}
+	const namespace = title.slice(0, colonIndex).replace(/_/g, ' ').trim().toLowerCase();
+	return BARE_LINK_CLAIM_NAMESPACES.some((ns) => ns.toLowerCase() === namespace);
+}
+
+/**
  * Templates that support the status parameter.
  * When content starts with one of these, we inject status=proposed.
  */
@@ -588,6 +616,7 @@ function wrapListItemContent(
 	line: string,
 	by: string,
 	existingLines?: Map<string, string>,
+	bareLinks = false,
 ): string {
 	const trimmed = line.trim();
 
@@ -606,8 +635,9 @@ function wrapListItemContent(
 	}
 
 	// Don't wrap if it's just a wikilink with no descriptive text
-	// e.g., "* [[Justin Holmes]]" - just a name link, not a claim
-	if (/^\[\[[^\]]+\]\]$/.test(content)) {
+	// e.g., "* [[Justin Holmes]]" - just a name link, not a claim. Except where
+	// it is one: a name in a show's lineup (bareLinksAreClaims).
+	if (!bareLinks && /^\[\[[^\]]+\]\]$/.test(content)) {
 		return line;
 	}
 
@@ -729,6 +759,9 @@ function isMarkableMarkup(blockLines: string[]): boolean {
  * @param {Map<string,string[]>} [existingBlocks] Markup blocks from the previous
  *   revision, as built by buildBlockSet(). Omit it and every template call is
  *   treated as new — correct for page creation, where it is.
+ * @param {string} [by] Who proposes it.
+ * @param {boolean} [bareLinks] Whether a list item that is only a link is a
+ *   claim here (bareLinksAreClaims()), and so marked when new.
  * @return {string} Source with new content marked.
  */
 export function wrapProseWithBotProposes(
@@ -736,6 +769,7 @@ export function wrapProseWithBotProposes(
 	existingLines?: Map<string, string>,
 	existingBlocks?: Map<string, string[]>,
 	by = 'Magent',
+	bareLinks = false,
 ): string {
 	const lines = source.split('\n');
 	const protectedLines = computeProtectedLines(lines);
@@ -834,7 +868,7 @@ export function wrapProseWithBotProposes(
 		} else if (isListItem(line)) {
 			// List items - wrap the content after the prefix
 			flushParagraph();
-			result.push(wrapListItemContent(line, by, existingLines));
+			result.push(wrapListItemContent(line, by, existingLines, bareLinks));
 		} else {
 			// It's prose - accumulate into current paragraph
 			currentParagraph.push(line);
@@ -905,6 +939,7 @@ function applyVerification(
 	existingLines?: Map<string, string>,
 	existingBlocks?: Map<string, string[]>,
 	by = 'Magent',
+	bareLinks = false,
 ): string {
 	const template = getTemplateWithStatus(source);
 
@@ -930,6 +965,7 @@ function applyVerification(
 					existingLines,
 					existingBlocks,
 					by,
+					bareLinks,
 				);
 				modified = beforeTemplate + templateContent + wrappedAfter;
 			}
@@ -939,7 +975,7 @@ function applyVerification(
 	}
 
 	// No recognized template - mark new prose and new template calls
-	return wrapProseWithBotProposes(source, existingLines, existingBlocks, by);
+	return wrapProseWithBotProposes(source, existingLines, existingBlocks, by, bareLinks);
 }
 
 /** What a marked write says, beside the tool's result. */
@@ -1028,13 +1064,21 @@ export function verificationNote(title: string, contentModel?: string): { verifi
  *
  * @param {string} source Wikitext about to be saved.
  * @param {string|null} [previous] What it replaces.
+ * @param {string} [by] Who proposes it.
+ * @param {boolean} [bareLinks] Whether a bare-link list item is a claim on
+ *   the page being written (bareLinksAreClaims()).
  * @return {string} The wikitext with its proposals marked.
  */
-export function markSource(source: string, previous?: string | null, by = 'Magent'): string {
+export function markSource(
+	source: string,
+	previous?: string | null,
+	by = 'Magent',
+	bareLinks = false,
+): string {
 	if (previous === undefined || previous === null) {
-		return applyVerification(source, undefined, undefined, by);
+		return applyVerification(source, undefined, undefined, by, bareLinks);
 	}
-	return applyVerification(source, buildLineSet(previous), buildBlockSet(previous), by);
+	return applyVerification(source, buildLineSet(previous), buildBlockSet(previous), by, bareLinks);
 }
 
 const proposers = new WeakMap<Mwn, Promise<string>>();
@@ -1103,7 +1147,7 @@ export async function markNewPage(
 		console.error(`[verification] ${title}: a ${unmarkable} page takes no marker; sent as written`);
 		return source;
 	}
-	const marked = markSource(source, null, await proposerName(mwn));
+	const marked = markSource(source, null, await proposerName(mwn), bareLinksAreClaims(title));
 	console.error(
 		`[verification] ${title}: ${marked === source ? 'nothing to mark' : 'new prose marked as proposed'}`,
 	);
@@ -1197,7 +1241,10 @@ export async function markEditParams(
 		const delta = params[field];
 		if (typeof delta === 'string') {
 			console.error(`[verification] ${title}: ${field} marked as proposed`);
-			return { ...params, [field]: markSource(delta, null, await proposerName(mwn)) };
+			return {
+				...params,
+				[field]: markSource(delta, null, await proposerName(mwn), bareLinksAreClaims(title)),
+			};
 		}
 	}
 	if (typeof params.text === 'string') {
@@ -1207,7 +1254,10 @@ export async function markEditParams(
 				? `[verification] ${title}: no previous text to compare; all prose marked`
 				: `[verification] ${title}: marked what the edit adds or changes`,
 		);
-		return { ...params, text: markSource(params.text, previous, await proposerName(mwn)) };
+		return {
+			...params,
+			text: markSource(params.text, previous, await proposerName(mwn), bareLinksAreClaims(title)),
+		};
 	}
 	return params;
 }

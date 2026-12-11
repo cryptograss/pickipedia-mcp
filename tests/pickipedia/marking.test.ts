@@ -10,6 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Mwn } from 'mwn';
 import {
 	buildBlockSet,
+	bareLinksAreClaims,
 	buildLineSet,
 	isExemptPage,
 	markEditParams,
@@ -402,5 +403,75 @@ describe('a page that is not wikitext is never marked', () => {
 		expect(note).toContain('release-draft-yaml');
 		expect(note).toContain('saved exactly as written');
 		expect(note).toContain('not in the queue');
+	});
+});
+
+describe('a bare name in a show lineup is a claim', () => {
+	// Justin, #ramp, 11 Dec 2026: a bare name needs verification too. A line
+	// with an instrument after it was marked and waited for a person; the same
+	// name alone went straight into the connectome's played-together pairs.
+	// No {{Show}} box here: an edit to a page holding one also sets the box's
+	// status=proposed (applyVerification), which is its own question.
+	const lineup = [
+		'Four pickers played that night.',
+		'',
+		'== Ensemble ==',
+		'* [[Kyle Tuttle]]',
+		'* [[Geoff Saunders]]',
+	].join('\n');
+
+	it('knows which pages read it so', () => {
+		expect(bareLinksAreClaims('Show:KyleTuttle-26482267')).toBe(true);
+		expect(bareLinksAreClaims('show:x')).toBe(true);
+		expect(bareLinksAreClaims('Kyle Tuttle')).toBe(false);
+		expect(bareLinksAreClaims('Cryptograss:Show:x')).toBe(false);
+		expect(bareLinksAreClaims('Show talk:x')).toBe(false);
+	});
+
+	it('marks a name an edit adds, and leaves the names already there as they were', async () => {
+		const mwn = fakeMwn(revision(lineup));
+		const out = await markEditParams(mwn, {
+			action: 'edit',
+			title: 'Show:KyleTuttle-26482267',
+			text: `${lineup}\n* [[Dominick Leslie]]`,
+			baserevid: 41,
+		});
+		expect(out.text).toBe(`${lineup}\n* {{Bot_proposes|[[Dominick Leslie]]|by=Re}}`);
+	});
+
+	it('marks a piped name, its pipe escaped as prose has it', async () => {
+		const out = await markEditParams(fakeMwn(revision(lineup)), {
+			action: 'edit',
+			title: 'Show:KyleTuttle-26482267',
+			appendtext: '\n* [[Sam Leslie (fiddler)|Sam Leslie]]',
+		});
+		expect(out.appendtext).toBe(
+			'\n* {{Bot_proposes|[[Sam Leslie (fiddler){{!}}Sam Leslie]]|by=Re}}',
+		);
+	});
+
+	it('keeps a name still waiting for a person as the page holds it', async () => {
+		const pending = `${lineup}\n* {{Bot_proposes|[[Dominick Leslie]]|by=Blu}}`;
+		const out = await markEditParams(fakeMwn(revision(pending)), {
+			action: 'edit',
+			title: 'Show:KyleTuttle-26482267',
+			text: `${lineup}\n* [[Dominick Leslie]]`,
+			baserevid: 41,
+		});
+		expect(out.text).toBe(pending);
+	});
+
+	it('marks the whole lineup of a new show page', async () => {
+		const out = await markNewPage(fakeMwn(revision('')), 'Show:New-1', '== Ensemble ==\n* [[A]]');
+		expect(out).toBe('== Ensemble ==\n* {{Bot_proposes|[[A]]|by=Re}}');
+	});
+
+	it('still leaves a bare link alone anywhere else: a See also is navigation', async () => {
+		const out = await markEditParams(fakeMwn(revision('never read')), {
+			action: 'edit',
+			title: 'Kyle Tuttle',
+			appendtext: '\n== See also ==\n* [[Geoff Saunders]]',
+		});
+		expect(out.appendtext).toBe('\n== See also ==\n* [[Geoff Saunders]]');
 	});
 });
