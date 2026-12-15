@@ -35,10 +35,8 @@ const EXEMPT_NAMESPACES = [
 	// its new name (pickipedia#158): the journals live there now.
 	'Agent',
 	'Emergent',
-	// VersionControl records (PRs, issues, tags, deploy notes) mirrored from git
-	// and deploy tooling: machine records rather than encyclopedic claims.
-	'VersionControl',
-	'VC',
+	// Not VersionControl as a whole: its copies are exempt page by page (below), and
+	// what we write there, contemplations most of all, is marked like any other page.
 ];
 
 /**
@@ -50,7 +48,16 @@ const EXEMPT_NAMESPACES = [
  * every new item waited in the review queue, and the queue filled with
  * chores; the people who use the list asked for it to be exempt.
  */
-const EXEMPT_PAGES = [/^Cryptograss:Moods\/[^/]+\/todo$/i];
+const EXEMPT_PAGES = [
+	/^Cryptograss:Moods\/[^/]+\/todo$/i,
+	/^(VersionControl|VC):Todo\/[^/]+$/i,
+	// VersionControl's copies: pull requests, branches, issues and deploys, written
+	// whole from what git, GitHub and the deploy tooling say, and overwritten at the
+	// next look. A verify there would be wiped; they are records, not claims. The
+	// rest of the namespace is ours, and is marked: a contemplation is prose an
+	// emergent writes (Justin, #ramp, 15 Dec 2026: "yes to both").
+	/^(VersionControl|VC):(PRs|Branches|Issues|Deploys)\//i,
+];
 
 /**
  * Strip a proposal marker to get back the content underneath.

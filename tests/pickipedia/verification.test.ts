@@ -558,9 +558,33 @@ check(
 		isExemptPage('User_talk:JMyles') &&
 		isExemptPage('User talk:JMyles') &&
 		isExemptPage('Cryptograss talk:Moods') &&
-		isExemptPage('VersionControl:PRs/magenta/295') &&
-		isExemptPage('VC:magenta/295') &&
-		isExemptPage('VC:Deploy/hunter/abc1234'),
+		isExemptPage('VersionControl talk:Contemplations/Whirly'),
+);
+// VersionControl: its copies are exempt, and what we write there is not (Justin, #ramp,
+// 15 Dec 2026). A contemplation is prose an emergent writes; a pull request's page is
+// GitHub's word, overwritten at the next look.
+check(
+	"VersionControl's copies are exempt",
+	isExemptPage('VersionControl:PRs/magenta/295') &&
+		isExemptPage('VersionControl:PRs/magent-cryptograss/blox-office/10') &&
+		isExemptPage('VersionControl:Branches/pickipedia/blu/album-art') &&
+		isExemptPage('VersionControl:Issues/arthel/160') &&
+		isExemptPage('VersionControl:Deploys/maybelle/26633221') &&
+		isExemptPage('VC:PRs/magenta/295') &&
+		isExemptPage('VersionControl:Branches/magenta/magent/road_chimes'),
+);
+check(
+	"a Mood's to-do list there is exempt, as in Cryptograss",
+	isExemptPage('VersionControl:Todo/ramp') && isExemptPage('VC:Todo/jams_and_events'),
+);
+check(
+	'the rest of VersionControl is marked',
+	!isExemptPage('VersionControl:Contemplations/Whirly') &&
+		!isExemptPage('VC:Contemplations/Deep search') &&
+		!isExemptPage('VersionControl:Todo/ramp/archive') &&
+		!isExemptPage('VersionControl:PRs') &&
+		!isExemptPage('VersionControl:Model') &&
+		!isExemptPage('VersionControl:magenta/295'),
 );
 check(
 	'Property and Category namespaces remain non-exempt (require verification)',
