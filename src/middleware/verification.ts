@@ -136,11 +136,20 @@ function isAlreadyProposed(content: string): boolean {
  * tag for block-level template calls since cryptograss/pickipedia#88; this is
  * that lesson applied to the inline case.
  *
+ * An equals sign is the same trap from the other side. In a template call, a
+ * parameter with "=" in it, outside a link or a nested call, is a named one:
+ * what is left of the first "=" becomes its name. {{Bot_proposes}} then has no
+ * first parameter and the line renders as "{{{1}}}", the claim gone from the
+ * page. A query string is enough: [https://…?title=X&action=edit the page], or
+ * <code>/bacon?band=Della Mae</code> (re, #connectome, 17 Dec 2026: two lines of
+ * Cryptograss:Connectome and two of Cryptograss:Bacon graphs/Bands vanished so).
+ * The tag doesn't care, so prose with "=" in it gets the tag too.
+ *
  * @param {string} content Inline content to mark.
  * @return {string} The content, marked.
  */
 function markInlineContent(content: string, by: string): string {
-	if (content.includes('{{')) {
+	if (content.includes('{{') || content.includes('=')) {
 		return `<proposed by="${by}">${content}</proposed>`;
 	}
 	const escaped = content.replace(/\|/g, '{{!}}');

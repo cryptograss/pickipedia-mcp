@@ -357,6 +357,26 @@ check(
 	citedProseOut,
 );
 
+// An equals sign makes a {{Bot_proposes}} payload a named parameter: the line
+// renders as {{{1}}} and the claim is gone from the page (re, #connectome, 17 Dec
+// 2026). A URL's query string is enough, and so is a parameter named in <code>.
+const queryProse =
+	'Edit it at [https://pickipedia.xyz/index.php?title=John_Beck&action=edit the page].';
+const queryProseOut = wrapProseWithBotProposes(queryProse, new Map(), new Map());
+check(
+	'prose with an equals sign is marked with the tag, not the template',
+	queryProseOut === `<proposed by="Magent">${queryProse}</proposed>`,
+	queryProseOut,
+);
+const equalsItem = '* The band in the middle: <code>/bacon?band=Della Mae</code>.';
+const equalsItemOut = wrapProseWithBotProposes(equalsItem, new Map(), new Map());
+check(
+	'a list item with an equals sign is marked with the tag, and keeps its prefix',
+	equalsItemOut ===
+		'* <proposed by="Magent">The band in the middle: <code>/bacon?band=Della Mae</code>.</proposed>',
+	equalsItemOut,
+);
+
 // The old path is still the right one for everything else, and this fix should
 // not change the shape of ordinary bot prose.
 const untemplatedOut = wrapProseWithBotProposes('He plays a 1923 Loar.', new Map(), new Map());
