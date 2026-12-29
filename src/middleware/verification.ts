@@ -35,6 +35,10 @@ const EXEMPT_NAMESPACES = [
 	// its new name (pickipedia#158): the journals live there now.
 	'Agent',
 	'Emergent',
+	// A room's calendar written out from a picture of it, one page a picture, with the
+	// picture on the page to check each line against (Justin, #jams-and-events,
+	// 29 Dec 2026). The wiki's gate leaves the namespace alone too (LocalSettings.php).
+	'Calendar',
 	// Not VersionControl as a whole: its copies are exempt page by page (below), and
 	// what we write there, contemplations most of all, is marked like any other page.
 ];

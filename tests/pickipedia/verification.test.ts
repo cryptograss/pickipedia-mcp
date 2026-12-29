@@ -619,6 +619,14 @@ check(
 		!isExemptPage('Emergent Blu/Journal'),
 );
 
+// A room's calendar, written out from a picture that is on the page beside it.
+check(
+	'the Calendar namespace is exempt, and a page that only starts with the word is not',
+	isExemptPage("Calendar:Ruby's Elixir/2026-12") &&
+		!isExemptPage("Ruby's Elixir calendar, December 2026") &&
+		!isExemptPage('Calendar of shows'),
+);
+
 // The wiki's gate (PickiPediaVerification, firstUnmarkedNewLine) compares
 // revisions line by line: every line of the saved text must already be on the
 // page, sit inside a marker, or be a line that cannot carry one. A cut-down
